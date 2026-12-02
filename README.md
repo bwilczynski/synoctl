@@ -145,9 +145,9 @@ failed` lists idle tasks whose last run failed.
 next run and stored size, a container's memory share. A container's restart
 count is only in `get`: DSM's container list does not report it.
 
-On a terminal, status cells are coloured (green healthy, yellow degraded or
-warning, red crashed, failing or failed, dim stopped or idle), as are volume
-usage and disk temperatures. `--color always|never` overrides that;
+On a terminal, status cells are coloured (green healthy, yellow warning or a
+volume repairing or in an unknown state, red degraded, crashed, failing or
+failed, dim stopped or idle), as are volume usage and disk temperatures. `--color always|never` overrides that;
 `NO_COLOR` turns it off.
 
 ### Status
@@ -158,11 +158,16 @@ line per area with a verdict and the culprits named below it:
 | Area | warn | error |
 |---|---|---|
 | SYSTEM | DSM reports a temperature warning | |
-| VOLUMES | volume or storage pool degraded or repairing, or 80% used | volume or storage pool crashed, or 95% used |
+| VOLUMES | volume or storage pool in a state synoctl does not know, or 80% used | volume or storage pool degraded or crashed, or 95% used |
 | DISKS | disk status warning, or 50 °C | failing or critical |
 | CONTAINERS | a container not running | a dead container |
 | BACKUPS | idle task's last run a partial success (`warning`) or not known yet, task suspended | idle task's last run failed or canceled, task in error (authentication failed, crashed) |
 | UPDATES | `info` when a container is behind its latest release | |
+
+`warn` and `error` are for what is wrong now and worth acting on. `info` is
+for what settles on its own: a volume or storage pool repairing, a backup
+task checking, a container behind its latest release. Volume problems are
+listed worst first.
 
 Backup tasks read as Hyper Backup's own task list does: a busy task shows what
 it is doing (`running`, or `checking` during an integrity check, which makes

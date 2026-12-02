@@ -87,6 +87,8 @@ pub enum VolumeStatus {
     Degraded,
     Repairing,
     Crashed,
+    /// A state synoctl does not recognise.
+    Unknown,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -271,7 +273,7 @@ impl NasStatus {
     }
 }
 
-labels!(VolumeStatus { Normal => "normal", Degraded => "degraded", Repairing => "repairing", Crashed => "crashed" });
+labels!(VolumeStatus { Normal => "normal", Degraded => "degraded", Repairing => "repairing", Crashed => "crashed", Unknown => "unknown" });
 labels!(DiskStatus { Normal => "normal", Warning => "warning", Failing => "failing", Critical => "critical" });
 labels!(BackupTaskStatus { Idle => "idle", Running => "running", Checking => "checking", Suspended => "suspended", Error => "error" });
 labels!(BackupTaskResult { Success => "success", Warning => "warning", Failed => "failed", Canceled => "canceled", Unknown => "unknown" });
@@ -297,6 +299,7 @@ mod tests {
             VolumeStatus::Degraded,
             VolumeStatus::Repairing,
             VolumeStatus::Crashed,
+            VolumeStatus::Unknown,
         ] {
             assert_eq!(v.as_str(), json(v));
         }

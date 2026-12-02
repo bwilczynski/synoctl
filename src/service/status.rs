@@ -115,14 +115,17 @@ fn optional<T>(
     }
 }
 
-fn worst(a: Verdict, b: Verdict) -> Verdict {
-    let rank = |v| match v {
+fn rank(v: Verdict) -> u8 {
+    match v {
         Verdict::Ok => 0,
         Verdict::Info => 1,
         Verdict::Unknown => 2,
         Verdict::Warn => 3,
         Verdict::Error => 4,
-    };
+    }
+}
+
+fn worst(a: Verdict, b: Verdict) -> Verdict {
     if rank(b) > rank(a) { b } else { a }
 }
 
@@ -151,20 +154,24 @@ fn system_row(r: Result<(SystemInfo, i64, bool)>) -> StatusRow {
     }
 }
 
+/// Degraded has lost its redundancy: a disk to replace. A repair settles on
+/// its own. A state we don't know is worth a look.
 fn volume_verdict(s: VolumeStatus) -> Verdict {
     match s {
         VolumeStatus::Normal => Verdict::Ok,
-        VolumeStatus::Degraded | VolumeStatus::Repairing => Verdict::Warn,
-        VolumeStatus::Crashed => Verdict::Error,
+        VolumeStatus::Repairing => Verdict::Info,
+        VolumeStatus::Unknown => Verdict::Warn,
+        VolumeStatus::Degraded | VolumeStatus::Crashed => Verdict::Error,
     }
 }
 
 /// Volumes and the storage pools under them: a pool can fail while its
-/// volumes still read normal.
+/// volumes still read normal. Problems are listed worst first, so a
+/// shortened line keeps the one that set the verdict.
 fn volumes_row(st: &crate::dsm::types::Storage) -> StatusRow {
     let vols = volumes(st);
     let mut verdict = Verdict::Ok;
-    let mut problems = Vec::new();
+    let mut problems: Vec<(Verdict, String)> = Vec::new();
     for p in &st.storage_pools {
         let status = volume_status(&p.status);
         let state = volume_verdict(status);
@@ -179,36 +186,41 @@ fn volumes_row(st: &crate::dsm::types::Storage) -> StatusRow {
             if !on.is_empty() {
                 problem.push_str(&format!(" ({})", on.join(", ")));
             }
-            problems.push(problem);
+            problems.push((state, problem));
             verdict = worst(verdict, state);
         }
     }
     for v in &vols {
         let state = volume_verdict(v.status);
         if state != Verdict::Ok {
-            problems.push(format!("{} {}", v.id, v.status.as_str()));
+            problems.push((state, format!("{} {}", v.id, v.status.as_str())));
             verdict = worst(verdict, state);
         }
         if let Some(pct) = v.used_percent().filter(|p| *p >= VOLUME_WARN_PCT) {
-            problems.push(format!(
-                "{} {pct:.0}% used ({} of {})",
-                v.id,
-                format_bytes(v.used_bytes),
-                format_bytes(v.total_bytes)
-            ));
             let level = if pct >= VOLUME_ERROR_PCT {
                 Verdict::Error
             } else {
                 Verdict::Warn
             };
+            problems.push((
+                level,
+                format!(
+                    "{} {pct:.0}% used ({} of {})",
+                    v.id,
+                    format_bytes(v.used_bytes),
+                    format_bytes(v.total_bytes)
+                ),
+            ));
             verdict = worst(verdict, level);
         }
     }
+    // Stable: traversal order is kept within a verdict.
+    problems.sort_by_key(|(v, _)| std::cmp::Reverse(rank(*v)));
     row(
         StatusArea::Volumes,
         verdict,
         plural(vols.len(), "volume", "volumes"),
-        problems,
+        problems.into_iter().map(|(_, p)| p).collect(),
     )
 }
 
@@ -496,7 +508,45 @@ mod tests {
         assert_eq!(row(&s, Volumes).problems, ["volume_1 crashed"]);
         let mut api = fixtures();
         api.storage.volumes[0].status = "degraded".into();
-        assert_eq!(row(&status(api), Volumes).verdict, Warn);
+        let s = status(api);
+        assert_eq!(row(&s, Volumes).verdict, Error, "redundancy is gone");
+        assert!(s.has_error());
+        let mut api = fixtures();
+        api.storage.volumes[0].status = "repairing".into();
+        assert_eq!(
+            row(&status(api), Volumes).verdict,
+            Info,
+            "settles on its own"
+        );
+        let mut api = fixtures();
+        api.storage.volumes[0].status = "migrating".into();
+        let s = status(api);
+        assert_eq!(row(&s, Volumes).verdict, Warn, "a state we don't know");
+        assert_eq!(row(&s, Volumes).problems, ["volume_1 unknown"]);
+    }
+
+    #[test]
+    fn volume_problems_are_listed_worst_first() {
+        let mut api = fixtures();
+        api.storage.storage_pools[0].status = "repairing".into();
+        let mut second = api.storage.volumes[0].clone();
+        second.id = "volume_2".into();
+        second.status = "migrating".into();
+        api.storage.volumes.push(second);
+        let mut third = api.storage.volumes[0].clone();
+        third.id = "volume_3".into();
+        third.status = "degraded".into();
+        api.storage.volumes.push(third);
+        let s = status(api);
+        assert_eq!(row(&s, Volumes).verdict, Error);
+        assert_eq!(
+            row(&s, Volumes).problems,
+            [
+                "volume_3 degraded",
+                "volume_2 unknown",
+                "pool reuse_1 repairing (volume_1, volume_2, volume_3)",
+            ]
+        );
     }
 
     #[test]
@@ -510,11 +560,11 @@ mod tests {
             ["pool reuse_1 crashed (volume_1)"]
         );
         assert!(s.has_error());
-        for state in ["degraded", "repairing"] {
+        for (state, verdict) in [("degraded", Error), ("repairing", Info)] {
             let mut api = fixtures();
             api.storage.storage_pools[0].status = state.into();
             let s = status(api);
-            assert_eq!(row(&s, Volumes).verdict, Warn, "{state}");
+            assert_eq!(row(&s, Volumes).verdict, verdict, "{state}");
             assert_eq!(
                 row(&s, Volumes).problems,
                 [format!("pool reuse_1 {state} (volume_1)")]

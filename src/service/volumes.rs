@@ -75,13 +75,15 @@ pub(crate) fn disk(d: &types::Disk) -> VolumeDisk {
     }
 }
 
-/// Unknown states read as degraded, as in homelab-api.
+/// A state DSM may add later reads as unknown, never as degraded: degraded
+/// is an error in `status`.
 pub(crate) fn volume_status(s: &str) -> VolumeStatus {
     match s {
         "normal" => VolumeStatus::Normal,
+        "degraded" => VolumeStatus::Degraded,
         "repairing" => VolumeStatus::Repairing,
         "crashed" => VolumeStatus::Crashed,
-        _ => VolumeStatus::Degraded,
+        _ => VolumeStatus::Unknown,
     }
 }
 
@@ -171,7 +173,7 @@ mod tests {
         assert_eq!(volume_status("degraded"), VolumeStatus::Degraded);
         assert_eq!(volume_status("repairing"), VolumeStatus::Repairing);
         assert_eq!(volume_status("crashed"), VolumeStatus::Crashed);
-        assert_eq!(volume_status("weird"), VolumeStatus::Degraded);
+        assert_eq!(volume_status("weird"), VolumeStatus::Unknown);
         assert_eq!(disk_status("normal"), DiskStatus::Normal);
         assert_eq!(disk_status("warning"), DiskStatus::Warning);
         assert_eq!(disk_status("failing"), DiskStatus::Failing);

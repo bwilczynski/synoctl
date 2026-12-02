@@ -102,8 +102,8 @@ DSM's own identifiers, unprefixed:
   second, `total` excluded as in homelab-api) and `DISKS` (read/write ops per
   second) sections.
 - **Colour**, on a terminal: status cells green (normal/running/success),
-  red (crashed/failing/critical/dead/failed), yellow (degraded/warning/
-  suspended), dim (stopped/idle); volume usage and disk temperature graded by
+  red (degraded/crashed/failing/critical/dead/failed), yellow (repairing/
+  unknown/warning/suspended), dim (stopped/idle); volume usage and disk temperature graded by
   the `status` thresholds below.
 - **JSON** (`-o json`) prints the spec model without `device` and `uri`,
   pretty-printed with a trailing newline. Lists keep their `{"items": [...]}`
@@ -244,8 +244,9 @@ multi-backend loop, availability monitor and composite-ID parsing:
   swap in bytes (DSM reports KB), used percent, per-interface network (minus
   `total`), per-disk I/O, `sampledAt` = now.
 - **volumes**: sizes parsed from strings; volume status and disk status maps
-  as in homelab-api (unknown volume status → degraded, unknown disk status →
-  warning, without the log line); `get` joins volume → pool (`pool_path`) →
+  as in homelab-api (unknown disk status → warning, without the log line),
+  except that an unrecognised volume status is `unknown` rather than
+  degraded (2026-12-02: degraded is an error in `status`); `get` joins volume → pool (`pool_path`) →
   disks.
 - **backups**: list = task list + per-task status for `lastResult`; `get` adds
   task detail (source folders), status (last success and next run, parsed as
@@ -300,7 +301,7 @@ DISKS       ok     4 disks, hottest 39°C
 CONTAINERS  warn   14 of 15 running
                    stopped: watchtower
 BACKUPS     error  3 tasks
-                   failed: Backup to B2 (last success Oct 9 02:00)
+                   failed: Backup to B2
 UPDATES     info   2 containers behind
                    immich-server v1.118.0 → v1.119.1, grafana 11.2.0 → 11.3.0
 ```
@@ -310,10 +311,10 @@ UPDATES     info   2 containers behind
 | Row | Source | warn | error |
 |---|---|---|---|
 | SYSTEM | system info | DSM reports a system temperature warning | — |
-| VOLUMES | storage | degraded or repairing, or ≥ 80% used | crashed, or ≥ 95% used |
+| VOLUMES | storage | a state synoctl does not know, or ≥ 80% used (repairing is `info`) | degraded or crashed, or ≥ 95% used |
 | DISKS | storage | disk status `warning`, or ≥ 50 °C | `failing` or `critical` |
 | CONTAINERS | container list | any container not running | any container `dead` |
-| BACKUPS | tasks + status | last result `warning` or `skipped`, or task suspended | last result `failed` |
+| BACKUPS | tasks + status | idle task's last result `warning` or unknown, or task suspended (`checking` is `info`) | idle task's last result `failed` or `canceled`, or task in `error` |
 | UPDATES | updates service | — (`info` when any update is available) | — |
 
 - The command exits 1 when any row is `error`.

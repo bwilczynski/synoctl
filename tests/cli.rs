@@ -309,6 +309,23 @@ mod with_fixtures {
     }
 
     #[test]
+    fn status_exits_1_on_a_degraded_volume() {
+        let dir = tempfile::tempdir().unwrap();
+        for e in std::fs::read_dir(fixtures()).unwrap() {
+            let e = e.unwrap();
+            std::fs::copy(e.path(), dir.path().join(e.file_name())).unwrap();
+        }
+        let storage = dir.path().join("dsm-storage.json");
+        let mut v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&storage).unwrap()).unwrap();
+        v["data"]["volumes"][0]["status"] = "degraded".into();
+        std::fs::write(&storage, v.to_string()).unwrap();
+        let o = run_in(dir.path(), &["status"]);
+        assert_eq!(o.status.code(), Some(1), "{}", stderr(&o));
+        assert!(stdout(&o).contains("VOLUMES     error"), "{}", stdout(&o));
+    }
+
+    #[test]
     fn docker_without_container_manager() {
         let dir = tempfile::tempdir().unwrap();
         for e in std::fs::read_dir(fixtures()).unwrap() {
