@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/bwilczynski/synoctl/compare/v0.3.0...v0.4.0) - 2026-12-02
+
+### Added
+
+- [**breaking**] degraded volumes are errors, repairs are info ([#19](https://github.com/bwilczynski/synoctl/pull/19))
+
 ## [0.3.0](https://github.com/bwilczynski/synoctl/compare/v0.2.1...v0.3.0) - 2026-10-25
 
 ### Added
