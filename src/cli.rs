@@ -349,6 +349,7 @@ pub enum VolumeStatusArg {
     Degraded,
     Repairing,
     Crashed,
+    Unknown,
 }
 
 impl From<VolumeStatusArg> for VolumeStatus {
@@ -358,6 +359,7 @@ impl From<VolumeStatusArg> for VolumeStatus {
             VolumeStatusArg::Degraded => Self::Degraded,
             VolumeStatusArg::Repairing => Self::Repairing,
             VolumeStatusArg::Crashed => Self::Crashed,
+            VolumeStatusArg::Unknown => Self::Unknown,
         }
     }
 }
