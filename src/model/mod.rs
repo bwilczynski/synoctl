@@ -259,6 +259,44 @@ pub struct StatusRow {
     pub summary: String,
     /// What is wrong, one line each.
     pub problems: Vec<String>,
+    /// The numbers behind the summary; `None` when the area is `unknown`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data: Option<AreaData>,
+}
+
+/// What a `status` row measured, typed, for consumers that would otherwise
+/// parse the summary. Areas and fields may be added in minor releases.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+#[non_exhaustive]
+pub enum AreaData {
+    #[serde(rename_all = "camelCase")]
+    #[non_exhaustive]
+    System {
+        uptime_seconds: i64,
+        temperature_c: i64,
+        temperature_warning: bool,
+    },
+    #[non_exhaustive]
+    Volumes { items: Vec<Volume> },
+    #[serde(rename_all = "camelCase")]
+    #[non_exhaustive]
+    Disks {
+        count: usize,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        hottest_c: Option<i64>,
+    },
+    #[non_exhaustive]
+    Containers { running: usize, total: usize },
+    #[non_exhaustive]
+    Backups { tasks: usize },
+    #[serde(rename_all = "camelCase")]
+    #[non_exhaustive]
+    Updates {
+        behind: usize,
+        up_to_date: usize,
+        total: usize,
+    },
 }
 
 /// `status`: one row per area, in display order.
