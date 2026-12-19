@@ -38,6 +38,7 @@ mod tests {
             verdict,
             summary: summary.into(),
             problems: problems.iter().map(|p| p.to_string()).collect(),
+            data: None,
         }
     }
 

@@ -9,8 +9,8 @@ use super::{BackupFilter, ContainerFilter, Service, UpdateFilter};
 use crate::error::{Error, Result};
 use crate::model::docker::{ContainerList, ContainerStatus, UpdateList, UpdateStatus};
 use crate::model::{
-    BackupTask, BackupTaskList, BackupTaskResult, BackupTaskStatus, DiskStatus, NasStatus,
-    StatusArea, StatusRow, SystemInfo, Verdict, VolumeStatus,
+    AreaData, BackupTask, BackupTaskList, BackupTaskResult, BackupTaskStatus, DiskStatus,
+    NasStatus, StatusArea, StatusRow, SystemInfo, Verdict, VolumeStatus,
 };
 use crate::render::format::{format_bytes, format_uptime};
 
@@ -89,6 +89,14 @@ fn row(area: StatusArea, verdict: Verdict, summary: String, problems: Vec<String
         verdict,
         summary,
         problems,
+        data: None,
+    }
+}
+
+impl StatusRow {
+    fn with(mut self, data: AreaData) -> Self {
+        self.data = Some(data);
+        self
     }
 }
 
@@ -135,21 +143,29 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 
 fn system_row(r: Result<(SystemInfo, i64, bool)>) -> StatusRow {
     match r {
-        Ok((info, temp, warn)) => row(
-            StatusArea::System,
-            if warn { Verdict::Warn } else { Verdict::Ok },
-            format!(
-                "{}  {}  up {}  {temp}°C",
-                info.model,
-                info.firmware,
-                format_uptime(info.uptime_seconds)
-            ),
-            if warn {
-                vec!["system temperature warning".into()]
-            } else {
-                Vec::new()
-            },
-        ),
+        Ok((info, temp, warn)) => {
+            let data = AreaData::System {
+                uptime_seconds: info.uptime_seconds,
+                temperature_c: temp,
+                temperature_warning: warn,
+            };
+            row(
+                StatusArea::System,
+                if warn { Verdict::Warn } else { Verdict::Ok },
+                format!(
+                    "{}  {}  up {}  {temp}°C",
+                    info.model,
+                    info.firmware,
+                    format_uptime(info.uptime_seconds)
+                ),
+                if warn {
+                    vec!["system temperature warning".into()]
+                } else {
+                    Vec::new()
+                },
+            )
+            .with(data)
+        }
         Err(e) => unknown(StatusArea::System, "system info", &e),
     }
 }
@@ -222,6 +238,7 @@ fn volumes_row(st: &crate::dsm::types::Storage) -> StatusRow {
         plural(vols.len(), "volume", "volumes"),
         problems.into_iter().map(|(_, p)| p).collect(),
     )
+    .with(AreaData::Volumes { items: vols })
 }
 
 fn disks_row(st: &crate::dsm::types::Storage) -> StatusRow {
@@ -243,11 +260,15 @@ fn disks_row(st: &crate::dsm::types::Storage) -> StatusRow {
             verdict = worst(verdict, Verdict::Warn);
         }
     }
+    let hottest_c = disks.iter().map(|d| d.temperature_celsius).max();
     let mut summary = plural(disks.len(), "disk", "disks");
-    if let Some(max) = disks.iter().map(|d| d.temperature_celsius).max() {
+    if let Some(max) = hottest_c {
         summary.push_str(&format!(", hottest {max}°C"));
     }
-    row(StatusArea::Disks, verdict, summary, problems)
+    row(StatusArea::Disks, verdict, summary, problems).with(AreaData::Disks {
+        count: disks.len(),
+        hottest_c,
+    })
 }
 
 fn containers_row(list: ContainerList) -> StatusRow {
@@ -281,6 +302,10 @@ fn containers_row(list: ContainerList) -> StatusRow {
         format!("{running} of {} running", list.items.len()),
         problems,
     )
+    .with(AreaData::Containers {
+        running,
+        total: list.items.len(),
+    })
 }
 
 /// Problems ranked like Hyper Backup's task list: a task's
@@ -330,6 +355,9 @@ fn backups_row(list: BackupTaskList) -> StatusRow {
         plural(list.items.len(), "task", "tasks"),
         problems,
     )
+    .with(AreaData::Backups {
+        tasks: list.items.len(),
+    })
 }
 
 /// An idle task whose last run ended `r`; DSM shows a busy task's activity
@@ -345,13 +373,20 @@ fn updates_row(list: &UpdateList, warnings: &[String]) -> StatusRow {
         .filter(|u| u.status == UpdateStatus::UpdateAvailable)
         .map(|u| format!("{} {} → {}", u.name, u.current_version, u.latest_version))
         .collect();
+    let count = |st| list.items.iter().filter(|u| u.status == st).count();
+    let data = AreaData::Updates {
+        behind: behind.len(),
+        up_to_date: count(UpdateStatus::UpToDate),
+        total: list.items.len(),
+    };
     if !behind.is_empty() {
         return row(
             StatusArea::Updates,
             Verdict::Info,
             format!("{} behind", plural(behind.len(), "container", "containers")),
             vec![behind.join(", ")],
-        );
+        )
+        .with(data);
     }
     let lookup_failed = warnings
         .iter()
@@ -365,7 +400,6 @@ fn updates_row(list: &UpdateList, warnings: &[String]) -> StatusRow {
             Vec::new(),
         );
     }
-    let count = |st| list.items.iter().filter(|u| u.status == st).count();
     let mut parts = vec![format!(
         "{} of {} up to date",
         count(UpdateStatus::UpToDate),
@@ -388,6 +422,7 @@ fn updates_row(list: &UpdateList, warnings: &[String]) -> StatusRow {
         parts.join(", "),
         Vec::new(),
     )
+    .with(data)
 }
 
 #[cfg(test)]
@@ -477,6 +512,105 @@ mod tests {
             ["immich_machine_learning v2.6.3 → v2.7.0"]
         );
         assert!(!s.has_error());
+    }
+
+    #[test]
+    fn status_rows_carry_data() {
+        let s = status(fixtures());
+        assert_eq!(
+            row(&s, System).data,
+            Some(AreaData::System {
+                uptime_seconds: 4 * 86400 + 4 * 3600,
+                temperature_c: 43,
+                temperature_warning: false
+            })
+        );
+        assert_eq!(
+            row(&s, Volumes).data,
+            Some(AreaData::Volumes {
+                items: volumes(&fixtures().storage)
+            })
+        );
+        assert_eq!(
+            row(&s, Disks).data,
+            Some(AreaData::Disks {
+                count: 4,
+                hottest_c: Some(41)
+            })
+        );
+        assert_eq!(
+            row(&s, Containers).data,
+            Some(AreaData::Containers {
+                running: 2,
+                total: 3
+            })
+        );
+        assert_eq!(row(&s, Backups).data, Some(AreaData::Backups { tasks: 2 }));
+        assert_eq!(
+            row(&s, Updates).data,
+            Some(AreaData::Updates {
+                behind: 1,
+                up_to_date: 1,
+                total: 3
+            })
+        );
+        let mut api = fixtures();
+        api.storage.disks.clear();
+        assert_eq!(
+            row(&status(api), Disks).data,
+            Some(AreaData::Disks {
+                count: 0,
+                hottest_c: None
+            })
+        );
+    }
+
+    #[test]
+    fn status_data_json_shape() {
+        let s = status(fixtures());
+        let data = |a| serde_json::to_value(row(&s, a)).unwrap()["data"].clone();
+        assert_eq!(
+            data(System),
+            serde_json::json!({"kind": "system", "uptimeSeconds": 360000,
+                "temperatureC": 43, "temperatureWarning": false})
+        );
+        assert_eq!(
+            data(Disks),
+            serde_json::json!({"kind": "disks", "count": 4, "hottestC": 41})
+        );
+        assert_eq!(
+            data(Updates),
+            serde_json::json!({"kind": "updates", "behind": 1, "upToDate": 1, "total": 3})
+        );
+        assert_eq!(
+            data(Containers),
+            serde_json::json!({"kind": "containers", "running": 2, "total": 3})
+        );
+        assert_eq!(
+            data(Backups),
+            serde_json::json!({"kind": "backups", "tasks": 2})
+        );
+        assert_eq!(
+            data(Volumes),
+            serde_json::json!({"kind": "volumes", "items": [{
+                "id": "volume_1", "name": "volume_1", "status": "normal",
+                "raidType": "single", "fileSystem": "btrfs",
+                "totalBytes": 11508017246208_i64, "usedBytes": 8230588534784_i64}]})
+        );
+        let mut api = fixtures();
+        api.storage.disks.clear();
+        assert_eq!(
+            serde_json::to_value(row(&status(api), Disks)).unwrap()["data"],
+            serde_json::json!({"kind": "disks", "count": 0})
+        );
+    }
+
+    #[test]
+    fn unknown_rows_carry_no_data() {
+        let e = crate::error::Error::NotInstalled("x".into());
+        let u = unknown(Containers, "containers", &e);
+        assert_eq!(u.data, None);
+        assert!(serde_json::to_value(&u).unwrap().get("data").is_none());
     }
 
     fn with_usage(api: &mut FixtureApi, pct: i64) {
@@ -569,6 +703,10 @@ mod tests {
                 row(&s, Volumes).problems,
                 [format!("pool reuse_1 {state} (volume_1)")]
             );
+            assert!(
+                matches!(&row(&s, Volumes).data, Some(AreaData::Volumes { items }) if !items.is_empty()),
+                "{state}"
+            );
         }
     }
 
@@ -597,6 +735,13 @@ mod tests {
         assert_eq!(
             row(&s, Containers).problems,
             ["dead: immich_server", "stopped: prometheus"]
+        );
+        assert_eq!(
+            row(&s, Containers).data,
+            Some(AreaData::Containers {
+                running: 1,
+                total: 3
+            })
         );
         assert!(s.has_error());
     }
@@ -716,6 +861,13 @@ mod tests {
         let s = status(api);
         assert_eq!(row(&s, System).verdict, Warn);
         assert_eq!(row(&s, System).problems, ["system temperature warning"]);
+        assert!(matches!(
+            row(&s, System).data,
+            Some(AreaData::System {
+                temperature_warning: true,
+                ..
+            })
+        ));
     }
 
     #[test]
@@ -730,6 +882,8 @@ mod tests {
                 .summary
                 .starts_with("cannot read storage: ")
         );
+        assert_eq!(row(&s, Volumes).data, None);
+        assert_eq!(row(&s, Disks).data, None);
         assert_eq!(row(&s, System).verdict, Ok);
         assert!(!s.has_error());
     }
@@ -758,6 +912,14 @@ mod tests {
             (row(&s, Updates).verdict, row(&s, Updates).summary.as_str()),
             (Ok, "2 of 3 up to date, 1 without a release source")
         );
+        assert_eq!(
+            row(&s, Updates).data,
+            Some(AreaData::Updates {
+                behind: 0,
+                up_to_date: 2,
+                total: 3
+            })
+        );
         let s = svc(fixtures()).status(now());
         assert_eq!(
             (row(&s, Updates).verdict, row(&s, Updates).summary.as_str()),
@@ -765,6 +927,14 @@ mod tests {
                 Ok,
                 "0 of 3 up to date, 2 not checked yet, 1 without a release source"
             )
+        );
+        assert_eq!(
+            row(&s, Updates).data,
+            Some(AreaData::Updates {
+                behind: 0,
+                up_to_date: 0,
+                total: 3
+            })
         );
     }
 
@@ -780,6 +950,14 @@ mod tests {
                 Ok,
                 "1 of 3 up to date, 1 without a release source, 1 with tags that cannot be compared"
             )
+        );
+        assert_eq!(
+            row(&s, Updates).data,
+            Some(AreaData::Updates {
+                behind: 0,
+                up_to_date: 1,
+                total: 3
+            })
         );
     }
 
@@ -816,6 +994,7 @@ mod tests {
             "{}",
             r.summary
         );
+        assert_eq!(r.data, None);
         assert!(!s.has_error());
     }
 
