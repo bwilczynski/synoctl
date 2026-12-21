@@ -167,9 +167,11 @@ pub(crate) fn backup_error(raw: &str) -> Option<String> {
     })
 }
 
-/// DSM's `YYYY/MM/DD HH:MM`, in the NAS's zone.
+/// DSM's `YYYY/MM/DD HH:MM`, with `:SS` on some fields, in the NAS's zone.
 pub(crate) fn parse_backup_time(s: &str, tz: &TimeZone) -> Option<Timestamp> {
-    let dt = DateTime::strptime("%Y/%m/%d %H:%M", s).ok()?;
+    let dt = DateTime::strptime("%Y/%m/%d %H:%M:%S", s)
+        .or_else(|_| DateTime::strptime("%Y/%m/%d %H:%M", s))
+        .ok()?;
     dt.to_zoned(tz.clone()).ok().map(|z| z.timestamp())
 }
 
@@ -591,6 +593,11 @@ mod tests {
         assert_eq!(
             parse_backup_time("2026/04/24 02:30", &TimeZone::UTC),
             Some(ts("2026-04-24T02:30:00Z"))
+        );
+        // DSM 7.2 adds seconds to `last_bkp_success_time`.
+        assert_eq!(
+            parse_backup_time("2026/12/20 01:21:02", &TimeZone::UTC),
+            Some(ts("2026-12-20T01:21:02Z"))
         );
         assert_eq!(parse_backup_time("", &TimeZone::UTC), None);
         assert_eq!(parse_backup_time("2026-04-24 02:30", &TimeZone::UTC), None);
