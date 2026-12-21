@@ -228,8 +228,10 @@ pub(crate) fn backup_status(state: &str, status: &str, last: Option<&str>) -> Ba
         },
         "error_detect" => Checking,
         "broken" if status == "deleting" => Running,
-        "restore_only" => Idle,
-        // `unauth`, `endofservice`, `broken`, and states DSM does not know.
+        // `restore_only` (DSM: "Restore Only", e.g. the destination is
+        // corrupted) no longer backs up, though DSM leaves it idle with its
+        // last result. `unauth`, `endofservice`, `broken`, and states DSM
+        // does not know.
         _ => Error,
     }
 }
@@ -491,7 +493,10 @@ mod tests {
             ("endofservice", "none", None, Error),
             ("broken", "none", None, Error),
             ("broken", "deleting", None, Running),
-            ("restore_only", "none", None, Idle),
+            // "Restore Only, Destination corrupted" (`status_target_broken`)
+            // after a successful last run. No more backups will run, so the
+            // last result must not hide it.
+            ("restore_only", "none", Some("done"), Error),
             ("exportable", "backup", None, Running),
             ("exportable", "none", Some("suspend"), Suspended),
             ("importable", "none", None, Idle),
