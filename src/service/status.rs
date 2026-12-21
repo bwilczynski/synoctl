@@ -810,7 +810,7 @@ mod tests {
             ),
             // A busy task shows its activity, not an earlier failure.
             ("backupable", "backup", "failed", Ok, vec![]),
-            // SNAIL: integrity check waiting for an offline target.
+            // Integrity check waiting for an offline target.
             (
                 "error_detect",
                 "none",
