@@ -464,6 +464,10 @@ pub struct BackupTaskStatus {
     pub last_bkp_result: String,
     /// Settings changed since the last backup; DSM then shows "No backup yet".
     pub is_modified: bool,
+    /// Why the task needs attention, as a DSM string key such as
+    /// `SYNO.SDS.Backup.Application:error:status_target_broken`; empty when
+    /// nothing is wrong.
+    pub last_bkp_error: String,
     pub last_bkp_error_code: i64,
     pub last_bkp_success_time: String,
     pub last_bkp_time: String,

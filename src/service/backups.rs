@@ -148,7 +148,23 @@ pub(crate) fn task(t: &types::BackupTask, status: Option<&types::BackupTaskStatu
         kind: backup_type(&t.kind),
         status: backup_status(&t.state, &t.status, last),
         last_result: backup_result(status),
+        error: status.and_then(|s| backup_error(&s.last_bkp_error)),
     }
+}
+
+/// `last_bkp_error` as Hyper Backup words it, or `None` when it is empty.
+/// DSM sends a string key; one we have no label for keeps its last part,
+/// underscores read as spaces.
+pub(crate) fn backup_error(raw: &str) -> Option<String> {
+    if raw.is_empty() {
+        return None;
+    }
+    let key = raw.rsplit(':').next().unwrap_or(raw);
+    Some(match key {
+        // DSM 7.2: "Restore Only, Destination corrupted".
+        "status_target_broken" => "destination corrupted".into(),
+        _ => key.replace('_', " "),
+    })
 }
 
 /// DSM's `YYYY/MM/DD HH:MM`, in the NAS's zone.
@@ -274,6 +290,7 @@ mod tests {
                     kind: "hyperBackup".into(),
                     status: BackupTaskStatus::Idle,
                     last_result: BackupTaskResult::Success,
+                    error: None,
                 },
                 BackupTask {
                     id: "4".into(),
@@ -281,6 +298,7 @@ mod tests {
                     kind: "hyperBackup".into(),
                     status: BackupTaskStatus::Idle,
                     last_result: BackupTaskResult::Unknown,
+                    error: None,
                 },
             ]
         );
@@ -425,6 +443,53 @@ mod tests {
                 (BackupTaskStatus::Idle, BackupTaskResult::Success),
                 (BackupTaskStatus::Checking, BackupTaskResult::Failed),
             ]
+        );
+    }
+
+    #[test]
+    fn error_reads_as_dsm_shows_it() {
+        for (raw, want) in [
+            ("", None),
+            (
+                "SYNO.SDS.Backup.Application:error:status_target_broken",
+                Some("destination corrupted"),
+            ),
+            // A key we have no label for keeps its last part.
+            (
+                "SYNO.SDS.Backup.Application:error:some_new_error",
+                Some("some new error"),
+            ),
+            ("plain text", Some("plain text")),
+        ] {
+            assert_eq!(backup_error(raw).as_deref(), want, "{raw}");
+        }
+    }
+
+    #[test]
+    fn task_carries_its_error() {
+        let t = types::BackupTask {
+            task_id: 3,
+            name: "Backup to LOCAL".into(),
+            state: "restore_only".into(),
+            status: "none".into(),
+            kind: "image:image_local".into(),
+            ..Default::default()
+        };
+        let st = types::BackupTaskStatus {
+            last_bkp_result: "done".into(),
+            last_bkp_error: "SYNO.SDS.Backup.Application:error:status_target_broken".into(),
+            ..Default::default()
+        };
+        let got = task(&t, Some(&st));
+        assert_eq!(got.status, BackupTaskStatus::Error);
+        assert_eq!(got.error.as_deref(), Some("destination corrupted"));
+        let v = serde_json::to_value(&got).unwrap();
+        assert_eq!(v["error"], "destination corrupted");
+        assert!(
+            serde_json::to_value(task(&t, None))
+                .unwrap()
+                .get("error")
+                .is_none()
         );
     }
 
