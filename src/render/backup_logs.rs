@@ -8,7 +8,7 @@ use super::style::{Paint, paint};
 use crate::error::{Error, Result};
 use crate::model::backup_log::{BackupLogEntry, LogLevel, LogTask};
 
-/// `Oct 25 01:16:42 Backup to BUFFALO: <message>`, the message coloured by
+/// `Oct 25 01:16:42 Backup to LOCAL: <message>`, the message coloured by
 /// level when `color`.
 pub fn line(e: &BackupLogEntry, tz: &TimeZone, color: bool) -> String {
     let time = e.time.to_zoned(tz.clone()).strftime("%b %d %H:%M:%S");
@@ -66,7 +66,7 @@ mod tests {
             level,
             task: task.then(|| LogTask {
                 id: "3".into(),
-                name: "Backup to BUFFALO".into(),
+                name: "Backup to LOCAL".into(),
             }),
             user: "SYSTEM".into(),
             message: "Incomplete file backup.".into(),
@@ -77,7 +77,7 @@ mod tests {
     fn line_shows_time_task_and_message() {
         assert_eq!(
             line(&entry(LogLevel::Warning, true), &warsaw(), false),
-            "Oct 25 01:16:42 Backup to BUFFALO: Incomplete file backup.\n"
+            "Oct 25 01:16:42 Backup to LOCAL: Incomplete file backup.\n"
         );
     }
 
@@ -92,7 +92,7 @@ mod tests {
     #[test]
     fn line_colours_message_by_level() {
         let msg = "Incomplete file backup.";
-        let prefix = "Oct 25 01:16:42 Backup to BUFFALO: ";
+        let prefix = "Oct 25 01:16:42 Backup to LOCAL: ";
         for (level, want) in [
             (LogLevel::Error, paint(msg, Paint::Red, true)),
             (LogLevel::Warning, paint(msg, Paint::Yellow, true)),
@@ -117,7 +117,7 @@ mod tests {
         assert_eq!(
             json_line(&entry(LogLevel::Warning, true), &warsaw()).unwrap(),
             "{\"time\":\"2026-10-25T01:16:42+02:00\",\"level\":\"warning\",\
-             \"task\":{\"id\":\"3\",\"name\":\"Backup to BUFFALO\"},\"user\":\"SYSTEM\",\
+             \"task\":{\"id\":\"3\",\"name\":\"Backup to LOCAL\"},\"user\":\"SYSTEM\",\
              \"message\":\"Incomplete file backup.\"}\n"
         );
         assert!(

@@ -486,7 +486,7 @@ mod tests {
             ("backupable", "version_deleting", None, Running),
             ("backupable", "wait_discard", None, Running),
             ("backupable", "discard_failed", None, Error),
-            // SNAIL: the integrity check waits for an offline target.
+            // The integrity check waits for an offline target.
             ("error_detect", "none", Some("failed"), Checking),
             ("error_detect", "detect_waiting", Some("failed"), Checking),
             ("unauth", "none", None, Error),

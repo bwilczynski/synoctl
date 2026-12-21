@@ -80,7 +80,7 @@ Response:
   "error_count": 249,
   "info_count": 3677,
   "log_list": [
-    {"event": "[Local][Backup to BUFFALO] Incomplete file backup. (The file is a special file.) [/volume1/docker/gitlab/data/redis/redis.socket]",
+    {"event": "[Local][Backup to LOCAL] Incomplete file backup. (The file is a special file.) [/volume1/docker/gitlab/data/redis/redis.socket]",
      "level": "warn", "time": "2026/10/25 01:16:42", "user": "SYSTEM"}
   ]
 }, "success": true}
@@ -110,10 +110,10 @@ entries:
 
 | Form | Example |
 |---|---|
-| `[Local][<task>] …`, `[Network][<task>] …` | `[Network][Backup to SNAIL] Backup task started.` |
-| `[<task>] …` | `[Backup to BUFFALO] Trigger version rotation.` |
-| `[backup] … from ID [<target_id>].` | `[backup] Rotate version [2026-09-27 01:00:24] from ID [buffalo_1.hbk].` |
-| Neither (2 entries) | `Ready to delete version [2026-09-11 01:00:22] from task [Backup to BUFFALO].` |
+| `[Local][<task>] …`, `[Network][<task>] …` | `[Network][Backup to REMOTE] Backup task started.` |
+| `[<task>] …` | `[Backup to LOCAL] Trigger version rotation.` |
+| `[backup] … from ID [<target_id>].` | `[backup] Rotate version [2026-09-27 01:00:24] from ID [host-01_1.hbk].` |
+| Neither (2 entries) | `Ready to delete version [2026-09-11 01:00:22] from task [Backup to LOCAL].` |
 
 Resolution, in order:
 
@@ -133,14 +133,13 @@ a deleted or renamed task has no task. (`[backup]` in form 3 is not a task
 name. It is the destination share, so it stays in the message.)
 
 **Owner of a target.** A `target_id` does not identify one task: on the
-author's NAS, `Backup to BUFFALO` (`image_local`) and `Backup to SNAIL`
-(`image_remote`) both have `target_id` `buffalo_1.hbk` and share `backup`.
-The fixture tasks share `host-01_1.hbk` the same way. The `[backup]`
-rotation entries are written by this NAS for its local target. Remote
-rotations run on the remote server and are not in this log. In the real log,
-all 282 `[backup] Version rotation started` entries come 1 to 7 seconds after
-`[Backup to BUFFALO] Trigger version rotation.`, never after SNAIL's. So
-the owner of target `<x>` is:
+author's NAS, `Backup to LOCAL` (`image_local`) and `Backup to REMOTE`
+(`image_remote`) both have `target_id` `host-01_1.hbk` and share `backup`.
+The `[backup]` rotation entries are written by this NAS for its local
+target. Remote rotations run on the remote server and are not in this log.
+In the real log, all 282 `[backup] Version rotation started` entries come 1
+to 7 seconds after `[Backup to LOCAL] Trigger version rotation.`, never after
+REMOTE's. So the owner of target `<x>` is:
 
 - the only task with `target_id == <x>`, if there is exactly one;
 - else the only task with `target_id == <x>` and `transfer_type` starting with
@@ -245,9 +244,9 @@ streaming path for this. A closed stdout ends it with exit 0, as now.
 ## Text output
 
 ```
-Oct 25 01:16:42 Backup to BUFFALO: Incomplete file backup. (The file is a special file.) [/volume1/docker/gitlab/data/redis/redis.socket]
-Oct 25 01:27:55 Backup to BUFFALO: [backup] Version rotation completed from ID [buffalo_1.hbk].
-Oct 25 03:24:16 Backup to SNAIL: Backup task finished successfully. [200389 files scanned] [200389 files unchanged]
+Oct 25 01:16:42 Backup to LOCAL: Incomplete file backup. (The file is a special file.) [/volume1/docker/gitlab/data/redis/redis.socket]
+Oct 25 01:27:55 Backup to LOCAL: [backup] Version rotation completed from ID [host-01_1.hbk].
+Oct 25 03:24:16 Backup to REMOTE: Backup task finished successfully. [200389 files scanned] [200389 files unchanged]
 ```
 
 - Time: `%b %d %H:%M:%S` in the display zone.
@@ -263,7 +262,7 @@ One compact object per line (JSON Lines) for every `backups logs` run, as
 unifictl, so `-f` and the plain form have the same shape:
 
 ```json
-{"time": "2026-10-25T01:16:42+02:00", "level": "warning", "task": {"id": "3", "name": "Backup to BUFFALO"}, "user": "SYSTEM", "message": "Incomplete file backup. (The file is a special file.) [/volume1/docker/gitlab/data/redis/redis.socket]"}
+{"time": "2026-10-25T01:16:42+02:00", "level": "warning", "task": {"id": "3", "name": "Backup to LOCAL"}, "user": "SYSTEM", "message": "Incomplete file backup. (The file is a special file.) [/volume1/docker/gitlab/data/redis/redis.socket]"}
 ```
 
 | Field | Source |
