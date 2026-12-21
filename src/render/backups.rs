@@ -53,6 +53,9 @@ pub fn get(d: &BackupTaskDetail, tz: &TimeZone, color: bool) -> String {
         ("LAST RESULT", style::backup_result(d.last_result, color)),
         ("TYPE", d.kind.clone()),
     ];
+    if let Some(e) = &d.error {
+        rows.insert(4, ("ERROR", e.clone()));
+    }
     if let Some(at) = d.last_run_at {
         rows.push(("LAST RUN", format_time(at, tz)));
     }
@@ -136,6 +139,17 @@ mod tests {
         let d = svc(fixtures()).get_backup("4").unwrap().data;
         let out = get(&d, &TimeZone::UTC, false);
         assert!(!out.contains("LAST RUN") && !out.contains("SIZE") && !out.contains("FOLDERS"));
+    }
+
+    #[test]
+    fn get_shows_dsm_error() {
+        let mut d = svc(fixtures()).get_backup("3").unwrap().data;
+        d.task.error = Some("destination corrupted".into());
+        let out = get(&d, &TimeZone::UTC, false);
+        assert!(
+            out.contains("LAST RESULT  success\nERROR        destination corrupted\n"),
+            "{out}"
+        );
     }
 
     #[test]

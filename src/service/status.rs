@@ -338,11 +338,14 @@ fn backups_row(list: BackupTaskList) -> StatusRow {
         }),
     ];
     for (label, level, matches) in groups {
-        let names: Vec<&str> = list
+        let names: Vec<String> = list
             .items
             .iter()
             .filter(|t| matches(t))
-            .map(|t| t.name.as_str())
+            .map(|t| match &t.error {
+                Some(e) => format!("{} ({e})", t.name),
+                None => t.name.clone(),
+            })
             .collect();
         if !names.is_empty() {
             problems.push(format!("{label}: {}", names.join(", ")));
@@ -761,6 +764,23 @@ mod tests {
         assert_eq!(row(&s, Backups).verdict, Error);
         assert_eq!(row(&s, Backups).problems[0], "failed: Backup to LOCAL");
         assert!(s.has_error());
+    }
+
+    #[test]
+    fn backup_problem_names_dsm_error() {
+        let mut api = fixtures();
+        let st = api.backup_statuses.get_mut(&3).unwrap();
+        st.last_bkp_error = "SYNO.SDS.Backup.Application:error:status_target_broken".into();
+        api.backup_tasks.as_mut().unwrap().task_list[0].state = "restore_only".into();
+        let s = status(api);
+        assert_eq!(row(&s, Backups).verdict, Error);
+        assert_eq!(
+            row(&s, Backups).problems,
+            [
+                "error: Backup to LOCAL (destination corrupted)",
+                "result unknown: Backup to REMOTE"
+            ]
+        );
     }
 
     #[test]

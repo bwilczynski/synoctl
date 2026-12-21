@@ -192,6 +192,9 @@ pub struct BackupTask {
     pub kind: String,
     pub status: BackupTaskStatus,
     pub last_result: BackupTaskResult,
+    /// What DSM says is wrong with the task, e.g. `destination corrupted`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
