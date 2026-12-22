@@ -86,6 +86,8 @@ pub enum VolumeStatus {
     Normal,
     Degraded,
     Repairing,
+    /// A data scrub is checking the volume; routine maintenance.
+    Scrubbing,
     Crashed,
     /// A state synoctl does not recognise.
     Unknown,
@@ -314,7 +316,7 @@ impl NasStatus {
     }
 }
 
-labels!(VolumeStatus { Normal => "normal", Degraded => "degraded", Repairing => "repairing", Crashed => "crashed", Unknown => "unknown" });
+labels!(VolumeStatus { Normal => "normal", Degraded => "degraded", Repairing => "repairing", Scrubbing => "scrubbing", Crashed => "crashed", Unknown => "unknown" });
 labels!(DiskStatus { Normal => "normal", Warning => "warning", Failing => "failing", Critical => "critical" });
 labels!(BackupTaskStatus { Idle => "idle", Running => "running", Checking => "checking", Suspended => "suspended", Error => "error" });
 labels!(BackupTaskResult { Success => "success", Warning => "warning", Failed => "failed", Canceled => "canceled", Unknown => "unknown" });
@@ -339,6 +341,7 @@ mod tests {
             VolumeStatus::Normal,
             VolumeStatus::Degraded,
             VolumeStatus::Repairing,
+            VolumeStatus::Scrubbing,
             VolumeStatus::Crashed,
             VolumeStatus::Unknown,
         ] {

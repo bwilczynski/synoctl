@@ -147,7 +147,7 @@ count is only in `get`: DSM's container list does not report it.
 
 On a terminal, status cells are coloured (green healthy, yellow warning or a
 volume repairing or in an unknown state, red degraded, crashed, failing or
-failed, dim stopped or idle), as are volume usage and disk temperatures. `--color always|never` overrides that;
+failed, blue scrubbing, dim stopped or idle), as are volume usage and disk temperatures. `--color always|never` overrides that;
 `NO_COLOR` turns it off.
 
 ### Status
@@ -165,7 +165,8 @@ line per area with a verdict and the culprits named below it:
 | UPDATES | `info` when a container is behind its latest release | |
 
 `warn` and `error` are for what is wrong now and worth acting on. `info` is
-for what settles on its own: a volume or storage pool repairing, a backup
+for what settles on its own: a volume or storage pool repairing or being
+scrubbed (with the scrub's progress), a backup
 task checking, a container behind its latest release. Volume problems are
 listed worst first.
 

@@ -129,6 +129,15 @@ pub struct Volume {
     pub raid_type: String,
     pub pool_path: String,
     pub size: VolumeSize,
+    pub progress: Progress,
+}
+
+/// A running scrub, repair or build; `percent` is a decimal string such as
+/// `12.34`, empty when nothing runs.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Progress {
+    pub percent: String,
 }
 
 /// Bytes, as decimal strings.
@@ -160,6 +169,7 @@ pub struct Pool {
     #[serde(rename = "raidType")]
     pub raid_type: String,
     pub status: String,
+    pub progress: Progress,
 }
 
 // --- Docker ---

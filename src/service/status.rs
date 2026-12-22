@@ -170,14 +170,23 @@ fn system_row(r: Result<(SystemInfo, i64, bool)>) -> StatusRow {
     }
 }
 
-/// Degraded has lost its redundancy: a disk to replace. A repair settles on
-/// its own. A state we don't know is worth a look.
+/// Degraded has lost its redundancy: a disk to replace. A repair or a data
+/// scrub settles on its own. A state we don't know is worth a look.
 fn volume_verdict(s: VolumeStatus) -> Verdict {
     match s {
         VolumeStatus::Normal => Verdict::Ok,
-        VolumeStatus::Repairing => Verdict::Info,
+        VolumeStatus::Repairing | VolumeStatus::Scrubbing => Verdict::Info,
         VolumeStatus::Unknown => Verdict::Warn,
         VolumeStatus::Degraded | VolumeStatus::Crashed => Verdict::Error,
+    }
+}
+
+/// The state as a status line names it: a scrub carries its progress, as
+/// DSM shows it, when DSM reports one.
+fn state_text(s: VolumeStatus, progress: &crate::dsm::types::Progress) -> String {
+    match progress.percent.parse::<f64>() {
+        Ok(pct) if s == VolumeStatus::Scrubbing => format!("{} {pct:.0}%", s.as_str()),
+        _ => s.as_str().to_string(),
     }
 }
 
@@ -198,7 +207,7 @@ fn volumes_row(st: &crate::dsm::types::Storage) -> StatusRow {
                 .filter(|v| v.pool_path == p.id)
                 .map(|v| v.id.as_str())
                 .collect();
-            let mut problem = format!("pool {} {}", p.id, status.as_str());
+            let mut problem = format!("pool {} {}", p.id, state_text(status, &p.progress));
             if !on.is_empty() {
                 problem.push_str(&format!(" ({})", on.join(", ")));
             }
@@ -208,8 +217,22 @@ fn volumes_row(st: &crate::dsm::types::Storage) -> StatusRow {
     }
     for v in &vols {
         let state = volume_verdict(v.status);
-        if state != Verdict::Ok {
-            problems.push((state, format!("{} {}", v.id, v.status.as_str())));
+        let raw = st.volumes.iter().find(|r| r.id == v.id);
+        // A pool line already names its volumes: a scrub or repair runs on
+        // the pool, and DSM reports the same state on each volume. Compared
+        // as DSM spells it: two states synoctl does not know both read
+        // `unknown`, yet may be different faults.
+        let same_as_pool = raw.is_some_and(|r| {
+            st.storage_pools
+                .iter()
+                .any(|p| p.id == r.pool_path && p.status == r.status)
+        });
+        if state != Verdict::Ok && !same_as_pool {
+            let text = raw.map_or_else(
+                || v.status.as_str().to_string(),
+                |r| state_text(v.status, &r.progress),
+            );
+            problems.push((state, format!("{} {text}", v.id)));
             verdict = worst(verdict, state);
         }
         if let Some(pct) = v.used_percent().filter(|p| *p >= VOLUME_WARN_PCT) {
@@ -683,6 +706,53 @@ mod tests {
                 "volume_2 unknown",
                 "pool reuse_1 repairing (volume_1, volume_2, volume_3)",
             ]
+        );
+    }
+
+    /// DSM while a data scrub runs: pool and volume both read
+    /// `background_scrubbing`, with the pool's progress.
+    #[test]
+    fn scrubbing_is_info_with_progress() {
+        let mut api = fixtures();
+        let pool = &mut api.storage.storage_pools[0];
+        pool.status = "background_scrubbing".into();
+        pool.progress.percent = "12.34".into();
+        let vol = &mut api.storage.volumes[0];
+        vol.status = "background_scrubbing".into();
+        vol.progress.percent = "12.34".into();
+        let s = status(api);
+        assert_eq!(row(&s, Volumes).verdict, Info, "maintenance, not a fault");
+        assert_eq!(
+            row(&s, Volumes).problems,
+            ["pool reuse_1 scrubbing 12% (volume_1)"],
+            "the volume line would only repeat its pool's"
+        );
+        assert!(!s.has_error());
+
+        let mut api = fixtures();
+        api.storage.storage_pools[0].status = "background_scrubbing".into();
+        assert_eq!(
+            row(&status(api), Volumes).problems,
+            ["pool reuse_1 scrubbing (volume_1)"],
+            "no progress, no percentage"
+        );
+
+        let mut api = fixtures();
+        api.storage.volumes[0].status = "background_scrubbing".into();
+        api.storage.volumes[0].progress.percent = "50".into();
+        assert_eq!(
+            row(&status(api), Volumes).problems,
+            ["volume_1 scrubbing 50%"],
+            "a volume whose pool reads otherwise keeps its own line"
+        );
+
+        let mut api = fixtures();
+        api.storage.storage_pools[0].status = "migrating".into();
+        api.storage.volumes[0].status = "expanding".into();
+        assert_eq!(
+            row(&status(api), Volumes).problems,
+            ["pool reuse_1 unknown (volume_1)", "volume_1 unknown"],
+            "two states we don't know may be two different faults"
         );
     }
 

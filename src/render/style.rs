@@ -42,6 +42,7 @@ pub fn volume_status(s: VolumeStatus, on: bool) -> String {
     let p = match s {
         VolumeStatus::Normal => Paint::Green,
         VolumeStatus::Repairing | VolumeStatus::Unknown => Paint::Yellow,
+        VolumeStatus::Scrubbing => Paint::Blue,
         VolumeStatus::Degraded | VolumeStatus::Crashed => Paint::Red,
     };
     paint(s.as_str(), p, on)
