@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.2](https://github.com/bwilczynski/synoctl/compare/v0.5.1...v0.5.2) - 2026-12-22
+
+### Fixed
+
+- a data scrub is info, not an unknown volume state
+
 ## [0.5.1](https://github.com/bwilczynski/synoctl/compare/v0.5.0...v0.5.1) - 2026-12-21
 
 ### Added
