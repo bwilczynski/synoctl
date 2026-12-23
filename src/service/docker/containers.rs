@@ -283,7 +283,7 @@ mod tests {
                 }
             ]
         );
-        assert_eq!(d.env_variables.len(), 5);
+        assert_eq!(d.env_variables.len(), 6);
         assert_eq!(d.env_variables[3].key, "DB_PASSWORD");
         assert_eq!(d.entrypoint, ["tini", "--", "/bin/bash", "-c"]);
         assert_eq!(d.cmd, ["start.sh"]);

@@ -21,6 +21,7 @@ use crate::error::{Error, Result};
 use crate::model::Ids;
 use crate::model::backup_log::BackupLogEntry;
 use crate::model::docker::{Action, ContainerStatus, UpdateStatus};
+use crate::redact;
 use crate::releases::HttpReleases;
 use crate::render;
 use crate::service::{
@@ -403,9 +404,13 @@ fn docker(svc: &Service, cmd: &DockerCommand, ctx: &Ctx) -> Result<String> {
                     render::docker::containers::list(l, args.wide, color)
                 })
             }
-            ContainersCommand::Get { name } => emit(out, &svc.get_container(name)?, |d| {
-                render::docker::containers::get(d, tz, color)
-            }),
+            ContainersCommand::Get { name, show_secrets } => {
+                let mut d = svc.get_container(name)?;
+                if !show_secrets {
+                    redact::env_variables(&mut d.env_variables);
+                }
+                emit(out, &d, |d| render::docker::containers::get(d, tz, color))
+            }
             ContainersCommand::Start { name } => act(svc, name, Action::Start, out),
             ContainersCommand::Stop { name } => act(svc, name, Action::Stop, out),
             ContainersCommand::Restart { name } => act(svc, name, Action::Restart, out),

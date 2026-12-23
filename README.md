@@ -123,7 +123,7 @@ synoctl utilization
 synoctl volumes list [--status STATUS] [--wide] | get <id>
 synoctl backups list [--status STATUS] [--result RESULT] [--wide] | get <id>
 synoctl backups logs [<id>] [-n N] [-S WHEN] [-U WHEN] [-p LEVEL] [-r] [-f]
-synoctl docker containers list [--status STATUS | --all] [--wide] | get <name>
+synoctl docker containers list [--status STATUS | --all] [--wide] | get <name> [--show-secrets]
 synoctl docker containers start|stop|restart <name>
 synoctl docker images list | get <id>
 synoctl docker networks list | get <name>
@@ -144,6 +144,12 @@ failed` lists idle tasks whose last run failed.
 `--wide` adds columns: volume usage and filesystem, a backup task's last and
 next run and stored size, a container's memory share. A container's restart
 count is only in `get`: DSM's container list does not report it.
+
+`docker containers get` shows `********` for environment variables that look like
+secrets, in tables and JSON: those whose name contains `PASSWORD`, `PASSWD`,
+`SECRET`, `TOKEN`, `API_KEY`, `PRIVATE_KEY` or `CREDENTIAL`, and the password in
+URLs like `postgres://user:password@host/db`. Pass `--show-secrets` for the real
+values. Labels, entrypoint and command are printed as they are.
 
 On a terminal, status cells are coloured (green healthy, yellow warning or a
 volume repairing or in an unknown state, red degraded, crashed, failing or

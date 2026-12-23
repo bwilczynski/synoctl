@@ -219,10 +219,15 @@ pub enum ContainersCommand {
     /// List containers with their CPU and memory use (running only, unless
     /// --status or --all is given)
     List(ContainersListArgs),
-    /// Show a container's configuration and state
+    /// Show a container's configuration and state (secret-looking environment
+    /// values are hidden, unless --show-secrets is given)
     Get {
         #[arg(add = ArgValueCandidates::new(completion::containers))]
         name: String,
+        /// Print the real values of environment variables that look like
+        /// secrets (passwords, tokens, keys, URL passwords) instead of ********
+        #[arg(long)]
+        show_secrets: bool,
     },
     /// Start a container
     Start {
