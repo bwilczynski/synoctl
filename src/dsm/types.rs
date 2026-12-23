@@ -30,6 +30,17 @@ where
     Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
+/// The percentage in a `progress` block, unless `show_progress` says DSM's
+/// own UI hides it. Best effort: a block of another shape reads as none, so
+/// it never costs the task its status.
+fn backup_progress<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
+    let p = serde_json::Value::deserialize(d)?;
+    if p["show_progress"] == false {
+        return Ok(None);
+    }
+    Ok(p["progress"].as_i64().filter(|n| (0..=100).contains(n)))
+}
+
 // --- System ---
 
 /// `SYNO.Core.System` `info`.
@@ -483,6 +494,10 @@ pub struct BackupTaskStatus {
     pub last_bkp_time: String,
     pub last_bkp_end_time: String,
     pub next_bkp_time: String,
+    /// Whole percent done; DSM sends its `progress` block only while the
+    /// task runs.
+    #[serde(deserialize_with = "backup_progress")]
+    pub progress: Option<i64>,
 }
 
 /// `SYNO.Backup.Target` `get`.
@@ -497,6 +512,36 @@ pub struct BackupTarget {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn backup_progress_is_best_effort() {
+        for (block, want) in [
+            // The shape DSM 7 sends, with made-up values.
+            (
+                r#"{"avg_speed":0,"current_app_percent":"100","processed_size":"420000000",
+                    "progress":42,"show_progress":true,"step":"data_backup",
+                    "title_type":"backingup","total_size":"1000000000"}"#,
+                Some(42),
+            ),
+            (r#"{"progress":0}"#, Some(0)),
+            (r#"{"progress":42,"show_progress":false}"#, None),
+            (r#"{"progress":100}"#, Some(100)),
+            (r#"{"progress":101}"#, None),
+            (r#"{"progress":-1}"#, None),
+            (r#"{"progress":"x"}"#, None),
+            ("{}", None),
+            ("null", None),
+            ("[]", None),
+            ("7", None),
+        ] {
+            let json = format!(r#"{{"last_bkp_result":"backingup","progress":{block}}}"#);
+            let s: BackupTaskStatus = serde_json::from_str(&json).unwrap();
+            assert_eq!(s.progress, want, "{block}");
+            assert_eq!(s.last_bkp_result, "backingup");
+        }
+        let s: BackupTaskStatus = serde_json::from_str("{}").unwrap();
+        assert_eq!(s.progress, None, "no block");
+    }
 
     #[test]
     fn nulls_become_empty() {

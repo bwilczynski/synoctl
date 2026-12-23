@@ -12,7 +12,7 @@ fn cells(t: &BackupTask, color: bool) -> Vec<String> {
     vec![
         t.id.clone(),
         t.name.clone(),
-        style::backup_status(t.status, color),
+        style::backup_status(t.status, t.progress, color),
         style::backup_result(t.last_result, color),
         t.kind.clone(),
     ]
@@ -49,7 +49,7 @@ pub fn get(d: &BackupTaskDetail, tz: &TimeZone, color: bool) -> String {
     let mut rows = vec![
         ("ID", d.id.clone()),
         ("NAME", d.name.clone()),
-        ("STATUS", style::backup_status(d.status, color)),
+        ("STATUS", style::backup_status(d.status, d.progress, color)),
         ("LAST RESULT", style::backup_result(d.last_result, color)),
         ("TYPE", d.kind.clone()),
     ];
@@ -96,6 +96,27 @@ mod tests {
                 "4   Backup to REMOTE  idle    unknown      hyperBackup\n",
             )
         );
+    }
+
+    #[test]
+    fn running_task_shows_progress() {
+        let mut api = fixtures();
+        api.backup_tasks.as_mut().unwrap().task_list[0].status = "backup".into();
+        api.backup_statuses.get_mut(&3).unwrap().progress = Some(42);
+        let s = svc(api);
+        let l = s.list_backups(&BackupFilter::default()).unwrap().data;
+        assert_eq!(
+            list(&l, false),
+            concat!(
+                "ID  NAME              STATUS       LAST RESULT  TYPE\n",
+                "3   Backup to LOCAL   running 42%  success      hyperBackup\n",
+                "4   Backup to REMOTE  idle         unknown      hyperBackup\n",
+            )
+        );
+        let wide = s.list_backups_wide(&BackupFilter::default()).unwrap().data;
+        assert!(list_wide(&wide, &TimeZone::UTC, false).contains("running 42%  success"));
+        let d = s.get_backup("3").unwrap().data;
+        assert!(get(&d, &TimeZone::UTC, false).contains("STATUS       running 42%\n"));
     }
 
     #[test]

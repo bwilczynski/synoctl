@@ -166,13 +166,13 @@ line per area with a verdict and the culprits named below it:
 
 `warn` and `error` are for what is wrong now and worth acting on. `info` is
 for what settles on its own: a volume or storage pool repairing or being
-scrubbed (with the scrub's progress), a backup
-task checking, a container behind its latest release. Volume problems are
-listed worst first.
+scrubbed (with the scrub's progress), a backup task checking or running (with
+its progress; a backup can slow the NAS down), a container behind its latest
+release. Volume problems are listed worst first.
 
 Backup tasks read as Hyper Backup's own task list does: a busy task shows what
-it is doing (`running`, or `checking` during an integrity check, which makes
-the row `info`) rather than its last result, and a run that ended `done` is a
+it is doing (`running`, or `checking` during an integrity check; either makes
+the row `info` unless another task is worse) rather than its last result, and a run that ended `done` is a
 success whatever error code DSM attached.
 
 The command exits 1 when a row is `error`. A row whose data cannot be read

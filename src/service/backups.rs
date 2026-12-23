@@ -142,11 +142,15 @@ fn ok_or_warn<T>(r: Result<T>, name: &str, what: &str, warnings: &mut Vec<String
 
 pub(crate) fn task(t: &types::BackupTask, status: Option<&types::BackupTaskStatus>) -> BackupTask {
     let last = status.map(|s| s.last_bkp_result.as_str());
+    let activity = backup_status(&t.state, &t.status, last);
     BackupTask {
         id: t.task_id.to_string(),
         name: t.name.clone(),
         kind: backup_type(&t.kind),
-        status: backup_status(&t.state, &t.status, last),
+        status: activity,
+        progress: status
+            .and_then(|s| s.progress)
+            .filter(|_| activity == BackupTaskStatus::Running),
         last_result: backup_result(status),
         error: status.and_then(|s| backup_error(&s.last_bkp_error)),
     }
@@ -291,6 +295,7 @@ mod tests {
                     name: "Backup to LOCAL".into(),
                     kind: "hyperBackup".into(),
                     status: BackupTaskStatus::Idle,
+                    progress: None,
                     last_result: BackupTaskResult::Success,
                     error: None,
                 },
@@ -299,6 +304,7 @@ mod tests {
                     name: "Backup to REMOTE".into(),
                     kind: "hyperBackup".into(),
                     status: BackupTaskStatus::Idle,
+                    progress: None,
                     last_result: BackupTaskResult::Unknown,
                     error: None,
                 },
@@ -311,6 +317,22 @@ mod tests {
             "{:?}",
             w.warnings
         );
+    }
+
+    #[test]
+    fn progress_only_while_running() {
+        let mut api = fixtures();
+        api.backup_statuses.get_mut(&3).unwrap().progress = Some(42);
+        let d = svc(api.clone()).get_backup("3").unwrap().data;
+        assert_eq!((d.status, d.progress), (BackupTaskStatus::Idle, None));
+        let json = serde_json::to_value(&d).unwrap();
+        assert!(json.get("progress").is_none(), "{json}");
+
+        api.backup_tasks.as_mut().unwrap().task_list[0].status = "backup".into();
+        let d = svc(api).get_backup("3").unwrap().data;
+        let json = serde_json::to_value(&d).unwrap();
+        assert_eq!(json["status"], "running");
+        assert_eq!(json["progress"], 42);
     }
 
     #[test]

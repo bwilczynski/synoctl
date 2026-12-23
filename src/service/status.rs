@@ -337,7 +337,7 @@ fn backups_row(list: BackupTaskList) -> StatusRow {
     let mut verdict = Verdict::Ok;
     let mut problems = Vec::new();
     type Matches = fn(&BackupTask) -> bool;
-    let groups: [(&str, Verdict, Matches); 7] = [
+    let groups: [(&str, Verdict, Matches); 8] = [
         ("failed", Verdict::Error, |t| {
             idle(t, BackupTaskResult::Failed)
         }),
@@ -359,15 +359,21 @@ fn backups_row(list: BackupTaskList) -> StatusRow {
         ("checking", Verdict::Info, |t| {
             t.status == BackupTaskStatus::Checking
         }),
+        // Nothing wrong, but it can slow the NAS down.
+        ("running", Verdict::Info, |t| {
+            t.status == BackupTaskStatus::Running
+        }),
     ];
     for (label, level, matches) in groups {
         let names: Vec<String> = list
             .items
             .iter()
             .filter(|t| matches(t))
-            .map(|t| match &t.error {
-                Some(e) => format!("{} ({e})", t.name),
-                None => t.name.clone(),
+            .map(|t| match (t.status, t.progress, &t.error) {
+                (BackupTaskStatus::Running, Some(pct), _) => format!("{} ({pct}%)", t.name),
+                // An error left from an earlier run.
+                (BackupTaskStatus::Running, None, _) | (_, _, None) => t.name.clone(),
+                (_, _, Some(e)) => format!("{} ({e})", t.name),
             })
             .collect();
         if !names.is_empty() {
@@ -899,7 +905,13 @@ mod tests {
                 vec!["result unknown: Backup to LOCAL"],
             ),
             // A busy task shows its activity, not an earlier failure.
-            ("backupable", "backup", "failed", Ok, vec![]),
+            (
+                "backupable",
+                "backup",
+                "failed",
+                Info,
+                vec!["running: Backup to LOCAL"],
+            ),
             // Integrity check waiting for an offline target.
             (
                 "error_detect",
@@ -930,6 +942,44 @@ mod tests {
                 "{state}/{st}/{last}"
             );
         }
+    }
+
+    #[test]
+    fn running_backup_is_info_with_progress() {
+        let mut api = fixtures();
+        let st = api.backup_statuses.get_mut(&3).unwrap();
+        st.progress = Some(42);
+        st.last_bkp_error = "SYNO.SDS.Backup.Application:error:status_target_broken".into();
+        let tasks = api.backup_tasks.as_mut().unwrap();
+        tasks.task_list.truncate(1);
+        tasks.task_list[0].status = "backup".into();
+        let s = status(api);
+        assert_eq!(row(&s, Backups).verdict, Info);
+        assert_eq!(
+            row(&s, Backups).problems,
+            ["running: Backup to LOCAL (42%)"]
+        );
+        assert!(!s.has_error());
+    }
+
+    #[test]
+    fn running_backup_does_not_hide_a_failed_one() {
+        let mut api = fixtures();
+        api.backup_statuses.get_mut(&3).unwrap().last_bkp_result = "failed".into();
+        let running = crate::dsm::types::BackupTaskStatus {
+            last_bkp_result: "backingup".into(),
+            progress: Some(42),
+            ..Default::default()
+        };
+        api.backup_statuses.insert(4, running);
+        api.backup_tasks.as_mut().unwrap().task_list[1].status = "backup".into();
+        let s = status(api);
+        assert_eq!(row(&s, Backups).verdict, Error);
+        assert_eq!(
+            row(&s, Backups).problems,
+            ["failed: Backup to LOCAL", "running: Backup to REMOTE (42%)"]
+        );
+        assert!(s.has_error());
     }
 
     #[test]
