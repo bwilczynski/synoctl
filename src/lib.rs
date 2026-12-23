@@ -8,6 +8,7 @@ pub mod error;
 pub mod model;
 mod parallel;
 mod private_fs;
+mod redact;
 pub mod releases;
 pub mod render;
 pub mod service;

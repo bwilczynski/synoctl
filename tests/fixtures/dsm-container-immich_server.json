@@ -51,7 +51,8 @@
         {"key": "NODE_VERSION", "value": "24.14.1"},
         {"key": "IMMICH_VERSION", "value": "v2.6.3"},
         {"key": "DB_PASSWORD", "value": "REDACTED"},
-        {"key": "DB_USERNAME", "value": "postgres"}
+        {"key": "DB_USERNAME", "value": "postgres"},
+        {"key": "DATABASE_URL", "value": "postgres://alice:example@host/db"}
       ],
       "network": [
         {"name": "immich_default", "driver": "bridge"},

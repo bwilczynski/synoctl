@@ -177,6 +177,39 @@ mod with_fixtures {
     }
 
     #[test]
+    fn container_secrets_are_hidden_unless_asked_for() {
+        let get = ["docker", "containers", "get", "immich_server"];
+        for (flags, password, url) in [
+            (&[][..], "********", "postgres://alice:********@host/db"),
+            (
+                &["--show-secrets"],
+                "REDACTED",
+                "postgres://alice:example@host/db",
+            ),
+        ] {
+            let table = stdout(&run(&[&get[..], flags].concat()));
+            let value = |key: &str| {
+                table
+                    .lines()
+                    .find_map(|l| l.strip_prefix(key))
+                    .map(str::trim)
+            };
+            assert_eq!(value("DB_PASSWORD"), Some(password), "{table}");
+            assert_eq!(value("DB_USERNAME"), Some("postgres"), "{table}");
+            assert_eq!(value("DATABASE_URL"), Some(url), "{table}");
+
+            let json = stdout(&run(&[&get[..], flags, &["-o", "json"]].concat()));
+            let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+            assert_eq!(
+                v["envVariables"][3],
+                serde_json::json!({"key": "DB_PASSWORD", "value": password})
+            );
+            assert_eq!(v["envVariables"][4]["value"], "postgres");
+            assert_eq!(v["envVariables"][5]["value"], url);
+        }
+    }
+
+    #[test]
     fn container_actions_print_past_tense() {
         for (verb, past) in [
             ("start", "Started"),
