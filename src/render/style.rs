@@ -57,7 +57,8 @@ pub fn disk_status(s: DiskStatus, on: bool) -> String {
     paint(s.as_str(), p, on)
 }
 
-pub fn backup_status(s: BackupTaskStatus, on: bool) -> String {
+/// The status, with the percentage of a running task: `running 42%`.
+pub fn backup_status(s: BackupTaskStatus, progress: Option<i64>, on: bool) -> String {
     let p = match s {
         BackupTaskStatus::Idle => Paint::Dim,
         BackupTaskStatus::Running => Paint::Green,
@@ -65,7 +66,10 @@ pub fn backup_status(s: BackupTaskStatus, on: bool) -> String {
         BackupTaskStatus::Suspended => Paint::Yellow,
         BackupTaskStatus::Error => Paint::Red,
     };
-    paint(s.as_str(), p, on)
+    match progress {
+        Some(pct) => paint(&format!("{} {pct}%", s.as_str()), p, on),
+        None => paint(s.as_str(), p, on),
+    }
 }
 
 pub fn backup_result(r: BackupTaskResult, on: bool) -> String {
@@ -187,7 +191,7 @@ mod tests {
             "\x1b[33mwarning\x1b[0m"
         );
         assert_eq!(
-            backup_status(BackupTaskStatus::Idle, true),
+            backup_status(BackupTaskStatus::Idle, None, true),
             "\x1b[2midle\x1b[0m"
         );
         assert_eq!(

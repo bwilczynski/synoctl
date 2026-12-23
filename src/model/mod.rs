@@ -193,6 +193,9 @@ pub struct BackupTask {
     #[serde(rename = "type")]
     pub kind: String,
     pub status: BackupTaskStatus,
+    /// Whole percent done, while the task runs and DSM reports it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<i64>,
     pub last_result: BackupTaskResult,
     /// What DSM says is wrong with the task, e.g. `destination corrupted`.
     #[serde(skip_serializing_if = "Option::is_none")]
