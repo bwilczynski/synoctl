@@ -41,7 +41,7 @@ pub fn format_bytes_per_sec(n: i64) -> String {
 
 /// "YYYY-MM-DD HH:MM" in `tz` (absolute, so output is stable).
 pub fn format_time(t: Timestamp, tz: &TimeZone) -> String {
-    t.to_zoned(tz.clone())
+    t.to_zoned_datetime(tz.clone())
         .strftime("%Y-%m-%d %H:%M")
         .to_string()
 }

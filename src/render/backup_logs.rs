@@ -11,7 +11,10 @@ use crate::model::backup_log::{BackupLogEntry, LogLevel, LogTask};
 /// `Oct 25 01:16:42 Backup to LOCAL: <message>`, the message coloured by
 /// level when `color`.
 pub fn line(e: &BackupLogEntry, tz: &TimeZone, color: bool) -> String {
-    let time = e.time.to_zoned(tz.clone()).strftime("%b %d %H:%M:%S");
+    let time = e
+        .time
+        .to_zoned_datetime(tz.clone())
+        .strftime("%b %d %H:%M:%S");
     let task = e.task.as_ref().map_or("-", |t| t.name.as_str());
     let message = match e.level {
         LogLevel::Error => paint(&e.message, Paint::Red, color),
@@ -35,7 +38,7 @@ pub fn json_line(e: &BackupLogEntry, tz: &TimeZone) -> Result<String> {
     let line = Line {
         time: e
             .time
-            .to_zoned(tz.clone())
+            .to_zoned_datetime(tz.clone())
             .strftime("%Y-%m-%dT%H:%M:%S%:z")
             .to_string(),
         level: e.level,

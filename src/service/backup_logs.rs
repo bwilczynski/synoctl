@@ -54,7 +54,7 @@ fn same_task_id(a: &str, b: &str) -> bool {
 /// that is ambiguous or skipped by a DST change resolves to the earlier one.
 pub(crate) fn nas_time(s: &str, tz: &TimeZone) -> Option<Timestamp> {
     let dt = DateTime::strptime("%Y/%m/%d %H:%M:%S", s).ok()?;
-    tz.to_ambiguous_zoned(dt)
+    tz.to_ambiguous_zoned_datetime(dt)
         .compatible()
         .ok()
         .map(|z| z.timestamp())
@@ -784,7 +784,7 @@ mod tests {
     /// `now()` plus `secs`, as a DSM log time (the fixture NAS is UTC).
     fn at(secs: i64) -> String {
         let t = Timestamp::from_second(now().as_second() + secs).unwrap();
-        t.to_zoned(TimeZone::UTC)
+        t.to_zoned_datetime(TimeZone::UTC)
             .strftime("%Y/%m/%d %H:%M:%S")
             .to_string()
     }
