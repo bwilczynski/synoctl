@@ -7,6 +7,8 @@ cargo-dist-version = "0.33.0"
 ci = "github"
 # Archives only: installs go through mise's github backend (see README).
 installers = []
+# release-please creates the draft release; dist uploads to it and publishes it.
+create-release = false
 targets = [
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",

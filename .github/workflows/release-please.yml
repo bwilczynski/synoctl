@@ -1,0 +1,28 @@
+name: Release Please
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  # Keeps one release PR open; when it merges, creates a draft GitHub release and
+  # tags vX.Y.Z. The tag triggers dist (release.yml), which uploads the archives
+  # and publishes the draft. Uses a PAT (RELEASE_PLZ_TOKEN, named after the tool
+  # used before): tags and PRs created with GITHUB_TOKEN do not trigger workflows.
+  release-please:
+    runs-on: ubuntu-latest
+    needs: ci
+    concurrency:
+      group: release-please-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
