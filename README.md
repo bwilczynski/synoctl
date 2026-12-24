@@ -291,15 +291,26 @@ against them in a `--features fixtures` build.
 Releases are cut from [conventional commits](https://www.conventionalcommits.org)
 (PR titles and commits are checked by commitlint):
 
-1. On every push to `main`, [release-plz](https://release-plz.dev) opens or
-   updates a release PR that bumps the version in `Cargo.toml` and adds the
-   changes to `CHANGELOG.md`.
-2. Merging that PR tags `vX.Y.Z`.
+1. When a push to `main` brings user-facing changes (`feat`, `fix`, `perf` or a
+   breaking change), [release-please](https://github.com/googleapis/release-please)
+   opens or updates a release PR that bumps the version in `Cargo.toml` and adds
+   the changes to `CHANGELOG.md`.
+2. Merging that PR creates a draft GitHub release and tags `vX.Y.Z`.
 3. The tag triggers [dist](https://opensource.axo.dev/cargo-dist/)
    (`.github/workflows/release.yml`), which builds each target on a native
-   runner and publishes the archives and checksums as a GitHub release.
+   runner, uploads the archives and checksums to the draft and publishes it.
 
-release-plz needs a `RELEASE_PLZ_TOKEN` repository secret: a fine-grained PAT
-with *Contents* and *Pull requests* read/write on this repository.
-`release.yml` is generated: change `dist-workspace.toml` and run
+release-please is configured in `release-please-config.json`. It needs a
+`RELEASE_PLZ_TOKEN` repository secret (named after the tool used before): a
+fine-grained PAT with *Contents*, *Issues* and *Pull requests* read/write on this
+repository. A tag pushed with the default `GITHUB_TOKEN` would not trigger the
+release workflow. `release.yml` is generated: change `dist-workspace.toml` and run
 `dist generate` (dist is pinned in `mise.toml`).
+
+If a release stops halfway, nothing is published; finish it by hand:
+
+- The tag exists but the draft release does not: re-run the failed Release Please
+  job, which creates the draft, then the failed jobs of the Release run.
+- The upload to the draft failed partway: delete the files already attached to the
+  draft (`gh release delete-asset`), since dist does not overwrite them, then re-run
+  the failed jobs of the Release run.
