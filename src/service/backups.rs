@@ -176,7 +176,7 @@ pub(crate) fn parse_backup_time(s: &str, tz: &TimeZone) -> Option<Timestamp> {
     let dt = DateTime::strptime("%Y/%m/%d %H:%M:%S", s)
         .or_else(|_| DateTime::strptime("%Y/%m/%d %H:%M", s))
         .ok()?;
-    dt.to_zoned(tz.clone()).ok().map(|z| z.timestamp())
+    dt.to_zoned_datetime(tz.clone()).ok().map(|z| z.timestamp())
 }
 
 // The two mappings below follow Hyper Backup's own UI (3.0.x, `util.js`:

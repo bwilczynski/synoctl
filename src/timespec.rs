@@ -1,6 +1,6 @@
 //! `--since`/`--until` values: a subset of systemd.time(7), in the local zone.
 
-use jiff::{Span, Timestamp, Zoned, civil};
+use jiff::{Span, Timestamp, ZonedDateTime, civil};
 
 use crate::error::{Error, Result};
 
@@ -8,7 +8,7 @@ const FORMS: &str =
     "now, today, yesterday, tomorrow, -2h, +30m, \"2h ago\" or YYYY-MM-DD [HH:MM[:SS]]";
 
 /// The instant `input` names, relative to `now` and in `now`'s time zone.
-pub fn parse(input: &str, now: &Zoned) -> Result<Timestamp> {
+pub fn parse(input: &str, now: &ZonedDateTime) -> Result<Timestamp> {
     let invalid = || Error::Other(format!("invalid time {input:?}: use {FORMS}"));
     let s = input.trim();
     let day = |days: i64| {
@@ -29,7 +29,7 @@ pub fn parse(input: &str, now: &Zoned) -> Result<Timestamp> {
                 now.checked_add(span(rest).ok_or_else(invalid)?)
             } else {
                 let dt: civil::DateTime = s.parse().map_err(|_| invalid())?;
-                dt.to_zoned(now.time_zone().clone())
+                dt.to_zoned_datetime(now.time_zone().clone())
             }
         }
     };
@@ -77,11 +77,11 @@ fn span(s: &str) -> Option<Span> {
 
 #[cfg(test)]
 mod tests {
-    use jiff::{Timestamp, Zoned};
+    use jiff::{Timestamp, ZonedDateTime};
 
     use super::parse;
 
-    fn at(s: &str) -> Zoned {
+    fn at(s: &str) -> ZonedDateTime {
         s.parse().unwrap()
     }
 

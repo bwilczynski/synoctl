@@ -129,7 +129,7 @@ fn run_backup_logs(
     ctx: &Ctx,
     env: &dyn Fn(&str) -> Option<String>,
 ) -> Result<()> {
-    let local_now = ctx.now.to_zoned(ctx.tz.clone());
+    let local_now = ctx.now.to_zoned_datetime(ctx.tz.clone());
     let at = |when: &Option<String>| {
         when.as_deref()
             .map(|w| timespec::parse(w, &local_now))

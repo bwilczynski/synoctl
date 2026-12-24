@@ -157,7 +157,7 @@ fn read_if_present<T: DeserializeOwned>(dir: &Path, name: &str) -> Result<Option
 fn utc_seconds(time: &str) -> Option<i64> {
     let dt = jiff::civil::DateTime::strptime("%Y/%m/%d %H:%M:%S", time).ok()?;
     Some(
-        dt.to_zoned(jiff::tz::TimeZone::UTC)
+        dt.to_zoned_datetime(jiff::tz::TimeZone::UTC)
             .ok()?
             .timestamp()
             .as_second(),
